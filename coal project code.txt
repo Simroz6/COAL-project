@@ -1,0 +1,1003 @@
+INCLUDE Irvine32.inc
+
+; ---------------- PROTOTYPES ----------------
+
+; String utility prototypes
+CaseConverter    PROTO pStr:PTR BYTE, mode:DWORD
+WordCount        PROTO pStr:PTR BYTE
+PalindromeCheck  PROTO pStr:PTR BYTE
+SubstringSearch  PROTO pStr:PTR BYTE, pSub:PTR BYTE
+CaesarCipher     PROTO pStr:PTR BYTE, key:DWORD
+
+; Number utility prototypes
+speck_cipher PROTO p_num:DWORD, p_key:WORD
+calculate_gcd PROTO
+calculate_lcm PROTO
+WriteOct PROTO
+
+.data
+; Main menu
+mainMenu BYTE "====== MAIN MENU =====",0Dh,0Ah,
+          "1. String Utilities",0Dh,0Ah,
+          "2. Number Utilities",0Dh,0Ah,
+          "0. Exit",0Dh,0Ah,
+          "Enter your choice: ",0
+
+; String utility menu
+stringMenu BYTE "*** STRING UTILITY MODULE ***",0Dh,0Ah,
+          "1. Case Converter",0Dh,0Ah,
+          "2. Word Counter",0Dh,0Ah,
+          "3. Palindrome Checker",0Dh,0Ah,
+          "4. Substring Search",0Dh,0Ah,
+          "5. Caesar Cipher",0Dh,0Ah,
+          "0. Back to Main Menu",0Dh,0Ah,
+          "Enter your choice: ",0
+
+; Number utility menu
+numberMenu BYTE "*** NUMBER UTILITY MODULE ***",0Dh,0Ah,
+          "1. Base Converter",0Dh,0Ah,
+          "2. Simple Calculator",0Dh,0Ah,
+          "3. LCM and GCD analyzer",0Dh,0Ah,
+          "4. Fibonacci Calculator",0Dh,0Ah,
+          "5. Bit Rotation Cipher",0Dh,0Ah,
+          "0. Back to Main Menu",0Dh,0Ah,
+          "Enter your choice: ",0
+
+;Mode messages
+msg_case BYTE "----- CASE CONVERTER -----", 0Dh, 0Ah, 0
+msg_count BYTE "----- WORD CONVERTER -----", 0Dh, 0Ah, 0
+msg_palindrome BYTE "----- PALINDROME CHECKER -----", 0Dh, 0Ah, 0
+msg_substring BYTE "----- SUBSTRING SEARCH -----", 0Dh, 0Ah, 0
+msg_ceaser BYTE "----- CEASER CIPHER -----", 0Dh, 0Ah, 0
+
+msg_base BYTE "----- BASE CONVERTER -----", 0Dh, 0Ah, 0
+msg_calc BYTE "----- SIMPLE CALCULATOR -----", 0Dh, 0Ah, 0
+msg_lcm_gcd BYTE "----- LCM & GCD CONVERTER -----", 0Dh, 0Ah, 0
+msg_fib_calc BYTE "----- FIBONACCI CALCULATOR -----", 0Dh, 0Ah, 0
+msg_speck BYTE "----- SPECK CIPHER -----", 0Dh, 0Ah, 0
+
+; Common messages
+invalid   BYTE "Invalid input! Try again",0
+msgInput  BYTE "Enter a string: ",0
+msgSub    BYTE "Enter substring: ",0
+msgWord   BYTE "Word Count = ",0
+msgPal1   BYTE "Palindrome",0
+msgPal2   BYTE "Not Palindrome",0
+msgFound1 BYTE "Substring found!",0
+msgFound2 BYTE "Substring not found!",0
+msgKey    BYTE "Enter shift key: ",0
+msgCipher BYTE "Cipher Result: ",0
+msgCont BYTE "Press space key to continue...", 0
+
+; String utility specific
+caseMenu BYTE "1. Lowercase -> Uppercase",0Dh,0Ah,
+           "2. Uppercase -> Lowercase",0Dh,0Ah,
+           "Enter option: ",0
+
+; Number utility specific
+msg_ask BYTE "Select a utility for numbers (1-5): ", 0
+msg_inp BYTE "Enter number in decimal: ", 0
+msg_bin BYTE "Binary: ", 0
+msg_hex BYTE "Hexadecimal: ", 0
+msg_oct BYTE "Octal: ", 0
+choice DWORD ?
+
+msg_num1 BYTE "Enter first number: ", 0
+msg_num2 BYTE "Enter second number: ", 0
+msg_op BYTE "Enter operation (+ , - , /, *, e to exit): ", 0
+msg_res BYTE "Result: ", 0
+msg_gcd BYTE "GCD: ", 0
+msg_lcm BYTE "LCM: ", 0
+msg_fib BYTE "Fibonacci Sequence: ", 0
+msg_key_num BYTE "Enter key for speck cipher: ", 0
+msg_enc BYTE "Encrypted number: ", 0
+msg_error BYTE "Error", 0
+msg_askBox BYTE "Do you want to exit the program ?", 0
+msg_mainMenu BYTE "Do you want to go at main menu ?", 0
+msg_title BYTE "=-=-=-=-=- NUMBER AND TEXT UTILITY TOOLKIT -=-=-=-=-=", 0Dh, 0Ah, 0
+msg_names BYTE "Made by: Zakia(24k-0692) and Simroz(24k-0692)", 0Dh, 0Ah, 0
+space BYTE " ", 0
+g_num DWORD ?
+g_key WORD ?
+num1 DWORD ?
+num2 DWORD ?
+gcd_result DWORD ?
+lcm_result DWORD ?
+
+; Buffers
+buffer   BYTE 200 DUP(0)
+buffer2  BYTE 200 DUP(0)
+
+.code
+main PROC
+
+mov eax, red + (yellow * 16)
+call setTextColor
+mov edx, OFFSET msg_title
+call writeString
+mov edx, OFFSET msg_names
+call writeString 
+call crlf
+
+mainLoop:
+    ; Display main menu
+    mov eax, yellow + (black * 16)
+    call setTextColor
+    mov edx, OFFSET mainMenu
+    call WriteString
+    call ReadInt
+
+    cmp eax, 0
+    je endProgram
+    cmp eax, 1
+    je stringUtilities
+    cmp eax, 2
+    je numberUtilities
+    
+    ; Invalid input
+    mov edx, OFFSET invalid
+    call WriteString
+    call Crlf
+    jmp mainLoop
+
+; ------ STRING UTILITIES MENU ------
+stringUtilities:
+    call clrscr
+    mov eax, brown + (black * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET stringMenu
+    call WriteString
+    call ReadInt
+
+    cmp eax, 0
+    je main_menu
+    cmp eax, 1
+    je doCase
+    cmp eax, 2
+    je doWord
+    cmp eax, 3
+    je doPal
+    cmp eax, 4
+    je doSub
+    cmp eax, 5
+    je doCipher
+    
+    ; Invalid input
+    mov edx, OFFSET invalid
+    call WriteString
+    call Crlf
+    jmp stringUtilities
+
+; ------ NUMBER UTILITIES MENU ------
+numberUtilities:
+    call clrscr
+    mov eax, brown + (black * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET numberMenu
+    call WriteString
+    call ReadInt
+
+    cmp eax, 0
+    je main_menu
+    cmp eax, 1
+    je base_converter
+    cmp eax, 2
+    je calculator
+    cmp eax, 3
+    je LCM_GCD
+    cmp eax, 4
+    je fibinacci
+    cmp eax, 5
+    je cipher_num
+    
+    ; Invalid input
+    mov edx, OFFSET invalid
+    call WriteString
+    call Crlf
+    jmp numberUtilities
+
+main_menu:
+    call clrscr
+    mov edx, OFFSET msg_mainMenu
+    call MsgBoxAsk
+    cmp eax, 6
+    je mainLoop
+    jmp numberUtilities
+; ------ STRING UTILITY FUNCTIONS ------
+
+; ------ CASE CONVERT ------
+doCase:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_case
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msgInput
+    call WriteString
+    mov edx, OFFSET buffer
+    mov ecx, SIZEOF buffer
+    call ReadString
+
+    mov edx, OFFSET caseMenu
+    call WriteString
+    call ReadInt
+
+    INVOKE CaseConverter, ADDR buffer, eax
+
+    mov edx, OFFSET buffer
+    call WriteString
+    call Crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    jmp stringUtilities
+
+
+; ------ WORD COUNT ------
+doWord:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_count
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msgInput
+    call WriteString
+    mov edx, OFFSET buffer
+    mov ecx, SIZEOF buffer
+    call ReadString
+
+    INVOKE WordCount, ADDR buffer
+
+    mov edx, OFFSET msgWord
+    call WriteString
+    call WriteDec
+    call Crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    call clrscr
+    jmp stringUtilities
+
+
+; ------ PALINDROME ------
+doPal:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_palindrome
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msgInput
+    call WriteString
+    mov edx, OFFSET buffer
+    mov ecx, SIZEOF buffer
+    call ReadString
+
+    INVOKE PalindromeCheck, ADDR buffer
+
+    cmp eax, 1
+    je palYes
+
+    mov edx, OFFSET msgPal2
+    call WriteString
+    call Crlf
+    call clrscr
+    jmp stringUtilities
+
+palYes:
+    mov edx, OFFSET msgPal1
+    call WriteString
+    call Crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    call clrscr
+    jmp stringUtilities
+
+
+; ------ SUBSTRING ------
+doSub:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_substring
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msgInput
+    call WriteString
+    mov edx, OFFSET buffer
+    mov ecx, SIZEOF buffer
+    call ReadString
+
+    mov edx, OFFSET msgSub
+    call WriteString
+    mov edx, OFFSET buffer2
+    mov ecx, SIZEOF buffer2
+    call ReadString
+
+    INVOKE SubstringSearch, ADDR buffer, ADDR buffer2
+
+    cmp eax, 1
+    je subYes
+
+    mov edx, OFFSET msgFound2
+    call WriteString
+    call Crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    jmp stringUtilities
+
+subYes:
+    mov edx, OFFSET msgFound1
+    call WriteString
+    call Crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp stringUtilities
+
+
+; ------ CAESAR CIPHER ------
+
+doCipher:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_ceaser
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msgInput
+    call WriteString
+    mov edx, OFFSET buffer
+    mov ecx, SIZEOF buffer
+    call ReadString
+
+    mov edx, OFFSET msgKey
+    call WriteString
+    call ReadInt
+
+    INVOKE CaesarCipher, ADDR buffer, eax
+
+    mov edx, OFFSET msgCipher
+    call WriteString
+    mov edx, OFFSET buffer
+    call WriteString
+    call Crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    call clrscr
+    jmp stringUtilities
+
+; ------ NUMBER UTILITY FUNCTIONS ------
+
+;------BASE CONVERSION -----
+
+base_converter:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_base
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_inp
+    call writeString
+    call readInt
+    mov g_num, eax
+    
+    mov edx, OFFSET msg_bin
+    call writeString
+    call writeBin
+    call crlf
+    
+    mov edx, OFFSET msg_hex
+    call writeString
+    call writeHex
+    call crlf
+    
+    mov edx, OFFSET msg_oct
+    call writeString
+    mov eax, g_num
+    call WriteOct
+    call crlf
+    mov edx, OFFSET msgCont 
+    call writeString 
+    call readChar 
+    call clrscr
+    jmp numberUtilities
+
+;-------- CALCULATOR -------
+
+calculator:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    mov edx, OFFSET msg_calc
+    call writeString
+
+input_loop:
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_num1
+    call writeString
+    call readInt
+    mov num1, eax
+
+    mov edx, OFFSET msg_num2
+    call writeString
+    call readInt
+    mov num2, eax
+
+    mov edx, OFFSET msg_op
+    call writeString
+    call readChar
+    call WriteChar  
+    call Crlf
+
+    cmp al, '+'
+    je addition 
+    cmp al, '-'
+    je subtraction
+    cmp al, '/'
+    je division
+    cmp al, '*'
+    je multiplication
+    cmp al, 'e'
+    je numberUtilities
+    
+    mov edx, OFFSET msg_error
+    call writeString
+    call crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp input_loop
+
+addition:
+    mov eax, num1
+    add eax, num2
+    jmp result
+
+subtraction:
+    mov eax, num1 
+    sub eax, num2
+    jmp result
+
+multiplication:
+    mov eax, num1
+    mul num2
+    jmp result
+
+division:
+    cmp num2, 0
+    je division_error
+    mov eax, num1
+    cdq
+    div num2
+    jmp result
+
+division_error:
+    mov edx, OFFSET msg_error
+    call writeString
+    call crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp input_loop
+
+result:
+    mov edx, OFFSET msg_res
+    call writeString 
+    call writeInt
+    call crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp input_loop
+
+;--------- LCM and GCD ------
+
+LCM_GCD:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_lcm_gcd
+    call writeString 
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_num1
+    call writeString
+    call readInt
+    mov num1, eax
+
+    mov edx, OFFSET msg_num2
+    call writeString
+    call readInt
+    mov num2, eax
+
+    push num2
+    push num1
+    call calculate_gcd
+    mov gcd_result, eax
+    mov edx, OFFSET msg_gcd
+    call writeString
+    call writeDec
+    call crlf
+
+    push num2
+    push num1
+    call calculate_lcm
+    mov lcm_result, eax
+    mov edx, OFFSET msg_lcm
+    call WriteString
+    call WriteDec
+    call Crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp numberUtilities
+
+;-------- FIBINACCI ---------
+
+fibinacci:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_fib_calc
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_inp
+    call writeString
+    call readInt
+    mov ecx, eax
+    cmp ecx, 0
+    jle fib_done
+    
+    mov edx, OFFSET msg_fib
+    call writeString
+    call crlf
+    
+    mov ebx, 0  
+    mov edx, 1  
+    mov esi, 0 
+
+fib_print_loop:
+    cmp esi, ecx
+    jge fib_done
+    
+    ; Print current Fibonacci number
+    mov eax, ebx
+    call writeInt
+    mov al, ' '
+    call writeChar
+    
+    ; Calculate next Fibonacci number
+    mov eax, ebx
+    add eax, edx
+    mov ebx, edx
+    mov edx, eax
+    
+    inc esi
+    jmp fib_print_loop
+
+fib_done:
+    call crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp numberUtilities
+
+;-------- SPECK CIPHER ---------
+cipher_num:
+    mov eax, black + (lightGray * 16)
+    call setTextColor
+    call crlf
+    mov edx, OFFSET msg_speck
+    call writeString
+    mov eax, lightGray + (black * 16)
+    call setTextColor
+    mov edx, OFFSET msg_inp
+    call writeString
+    call readInt
+    mov g_num, eax
+
+    mov edx, OFFSET msg_key_num
+    call writeString
+    call readInt
+    mov g_key, ax
+    
+    INVOKE speck_cipher, g_num, g_key
+    
+    mov edx, OFFSET msg_enc
+    call writeString
+    call writeDec
+    call crlf
+    mov edx, OFFSET msgCont
+    call writeString
+    call readChar
+    call clrscr
+    jmp numberUtilities
+
+endProgram:
+    mov edx, OFFSET msg_askBox
+    call MsgBoxAsk
+    cmp eax, 6
+    je yes_case
+    jmp mainLoop
+
+yes_case:
+    exit
+main ENDP
+
+; ---------------- STRING UTILITY PROCEDURES ----------------
+
+; ========== CASE CONVERTER ==========
+CaseConverter PROC USES esi ecx eax, pStr:PTR BYTE, mode:DWORD
+    mov esi, pStr
+    mov ecx, mode
+
+nextChar:
+    mov al, [esi]
+    cmp al, 0
+    je ccDone
+
+    cmp ecx, 1
+    je toUpper
+    cmp ecx, 2
+    je toLower
+    jmp ccAdvance
+
+; lowercase -> uppercase
+toUpper:
+    cmp al, 'a'
+    jb ccAdvance
+    cmp al, 'z'
+    ja ccAdvance
+    sub al, 32
+    mov [esi], al
+    jmp ccAdvance
+
+; uppercase -> lowercase
+toLower:
+    cmp al, 'A'
+    jb ccAdvance
+    cmp al, 'Z'
+    ja ccAdvance
+    add al, 32
+    mov [esi], al
+
+ccAdvance:
+    inc esi
+    jmp nextChar
+
+ccDone:
+    ret
+CaseConverter ENDP
+
+; ========== WORD COUNT ==========
+WordCount PROC USES esi, pStr:PTR BYTE
+    LOCAL count:DWORD, inside:DWORD
+    
+    mov count, 0
+    mov inside, 0
+    mov esi, pStr
+
+wcLoop:
+    mov al, [esi]
+    cmp al, 0
+    je wcDone
+
+    cmp al, ' '
+    je wcSpace
+    
+    cmp inside, 0
+    jne wcCont
+
+    inc count
+    mov inside, 1
+    jmp wcCont
+
+wcSpace:
+    mov inside, 0
+
+wcCont:
+    inc esi
+    jmp wcLoop
+
+wcDone:
+    mov eax, count
+    ret
+WordCount ENDP
+
+; ========== PALINDROME ==========
+PalindromeCheck PROC USES esi edi ebx, pStr:PTR BYTE
+    LOCAL len:DWORD
+    
+    INVOKE Str_length, pStr
+    mov len, eax
+    
+    cmp eax, 1
+    je palYes
+    
+    mov esi, pStr           
+    mov edi, pStr
+    add edi, len
+    dec edi                 
+
+palLoop:
+    cmp esi, edi
+    jge palYes
+
+    mov al, [esi]
+    mov bl, [edi]
+    
+    cmp al, bl
+    jne palNo
+
+    inc esi
+    dec edi
+    jmp palLoop
+
+palYes:
+    mov eax, 1
+    ret
+
+palNo:
+    mov eax, 0
+    ret
+PalindromeCheck ENDP
+
+; ========== SUBSTRING SEARCH ==========
+SubstringSearch PROC USES esi edi ecx ebx, pStr:PTR BYTE, pSub:PTR BYTE
+    INVOKE Str_length, pSub    
+    mov ecx, eax               
+    
+    cmp ecx, 0
+    je ssYes
+    
+    INVOKE Str_length, pStr    
+    mov ebx, eax               
+    sub ebx, ecx              
+    jl ssNo                        
+    mov esi, pStr              
+    mov edi, pSub              
+    
+searchLoop:
+    mov eax, esi
+    sub eax, pStr             
+    cmp eax, ebx               
+    jg ssNo                    
+    
+    push esi                   
+    push edi                   
+    mov edx, ecx                   
+compareLoop:
+    mov al, [esi]
+    mov bl, [edi]
+    cmp al, bl
+    jne noMatch                
+    
+    inc esi
+    inc edi
+    dec edx
+    jnz compareLoop           
+    
+    pop edi
+    pop esi
+    jmp ssYes
+
+noMatch:
+    pop edi
+    pop esi
+    inc esi                    
+    jmp searchLoop             
+    
+ssNo:
+    mov eax, 0                 
+    ret
+    
+ssYes:
+    mov eax, 1                     
+    ret
+SubstringSearch ENDP
+; ========== CAESAR CIPHER ==========
+CaesarCipher PROC USES esi eax ebx ecx, pStr:PTR BYTE, key:DWORD
+    mov esi, pStr
+    mov ebx, key
+    and ebx, 31  
+
+cipherNext:
+    mov al, [esi]
+    cmp al, 0
+    je cipherDone
+
+    cmp al, 'A'
+    jb chkLower
+    cmp al, 'Z'
+    ja chkLower
+
+    sub al, 'A'
+    add al, bl
+    mov cl, 26
+Uwrap:
+    cmp al, cl
+    jb Ustore
+    sub al, 26
+    jmp Uwrap
+Ustore:
+    add al, 'A'
+    mov [esi], al
+    jmp cipherAdv
+
+chkLower:
+    cmp al, 'a'
+    jb cipherAdv
+    cmp al, 'z'
+    ja cipherAdv
+
+    sub al, 'a'
+    add al, bl
+    mov cl, 26
+Lwrap:
+    cmp al, cl
+    jb Lstore
+    sub al, 26
+    jmp Lwrap
+Lstore:
+    add al, 'a'
+    mov [esi], al
+
+cipherAdv:
+    inc esi
+    jmp cipherNext
+
+cipherDone:
+    ret
+CaesarCipher ENDP
+
+; ---------------- NUMBER UTILITY PROCEDURES ----------------
+; ========== GCD and LCM ==========
+calculate_gcd PROC
+    push ebp
+    mov ebp, esp
+    mov eax, [ebp + 8]
+    mov ebx, [ebp + 12]
+
+gcd_loop:
+    cmp ebx, 0
+    je gcd_done
+    xor edx, edx
+    div ebx
+    mov eax, ebx
+    mov ebx, edx
+    jmp gcd_loop
+    
+gcd_done:
+    pop ebp
+    ret 8
+calculate_gcd ENDP
+
+calculate_lcm PROC
+    push ebp 
+    mov ebp, esp
+    push [ebp+12]
+    push [ebp+8]
+    call calculate_gcd
+    mov ebx, eax
+    mov eax, [ebp+8]
+    mul DWORD PTR [ebp+12]
+    div ebx
+    pop ebp
+    ret 8
+calculate_lcm ENDP
+
+; ========== Base Converter ==========
+WriteOct PROC
+    push eax
+    push ebx
+    push ecx
+    push edx
+
+    mov ebx, 8          
+    mov ecx, 0          
+
+    cmp eax, 0
+    je print_zero
+
+conv_loop:
+    xor edx, edx        
+    div ebx             
+    push dx             
+    inc ecx
+    test eax, eax
+    jnz conv_loop
+
+print_loop:
+    cmp ecx, 0
+    je done
+    pop dx
+    add dl, '0'
+    mov al, dl
+    call WriteChar
+    dec ecx
+    jmp print_loop
+
+print_zero:
+    mov al, '0'
+    call WriteChar
+
+done:
+    pop edx
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+WriteOct ENDP
+
+; ========== Speck Cipher ==========
+speck_cipher PROC p_num:DWORD, p_key:WORD
+    LOCAL x:WORD, y:WORD
+    LOCAL i:DWORD
+
+    ; Splitting in hlaf
+    mov eax, p_num
+    mov x, ax         
+    shr eax, 16
+    mov y, ax         
+
+    mov i, 0
+
+speck_rounds:
+    cmp i, 22         
+    jge speck_done
+
+    ; x = (ROTR16(x,7) + y) ^ k
+    mov ax, x
+    ror ax, 7
+    add ax, y
+    xor ax, p_key
+    mov x, ax
+
+    ; y = ROTL16(y,2) ^ x
+    mov ax, y
+    rol ax, 2
+    xor ax, x
+    mov y, ax
+
+    inc i
+    jmp speck_rounds
+
+speck_done:
+    movzx eax, x
+    movzx edx, y
+    shl edx, 16
+    or eax, edx
+
+    ret
+speck_cipher ENDP
+
+END main
